@@ -119,7 +119,7 @@ class CheckoutConcurrencyIntegrationTest {
         product.setPrice(new BigDecimal("99.00"));
         products.save(product);
 
-        OrderResponse history = runAs(fixture.shopperEmail(), () -> orderService.findById(placed.id()));
+        OrderResponse history = (OrderResponse) runAs(fixture.shopperEmail(), () -> orderService.findById(placed.id()));
 
         assertEquals("Glazed mug", history.items().get(0).productName());
         assertEquals(new BigDecimal("24.00"), history.items().get(0).unitPrice());
@@ -174,17 +174,17 @@ class CheckoutConcurrencyIntegrationTest {
         return new Fixture(product.getId(), shopper.getId(), shopper.getEmail());
     }
 
-    @SuppressWarnings("unchecked")
-    private <T> T runAs(String email, Callable<T> work) {
+    private Object runAs(String email, Callable<?> work) {
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(new UsernamePasswordAuthenticationToken(email, "n/a",
                 List.of(new SimpleGrantedAuthority("ROLE_SHOPPER"))));
         SecurityContextHolder.setContext(context);
         try { return work.call(); }
-        catch (RuntimeException exception) { return (T) exception; }
+        catch (RuntimeException exception) { return exception; }
         catch (Exception exception) { throw new IllegalStateException(exception); }
         finally { SecurityContextHolder.clearContext(); }
     }
 
     private record Fixture(Long productId, Long shopperId, String shopperEmail) { }
 }
+
