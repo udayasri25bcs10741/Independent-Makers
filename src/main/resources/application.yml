@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: independent-makers-marketplace
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/independent_makers}
+    username: ${SPRING_DATASOURCE_USERNAME:makers}
+    password: ${SPRING_DATASOURCE_PASSWORD:makers}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+server:
+  error:
+    include-message: never
+app:
+  jwt:
+    secret: ${APP_JWT_SECRET}
+    expiration-seconds: ${APP_JWT_EXPIRATION_SECONDS:43200}

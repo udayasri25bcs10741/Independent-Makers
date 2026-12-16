@@ -1,0 +1,32 @@
+services:
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: independent_makers
+      POSTGRES_USER: makers
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-makers}
+    ports:
+      - "5432:5432"
+    volumes:
+      - marketplace-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U makers -d independent_makers"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/independent_makers
+      SPRING_DATASOURCE_USERNAME: makers
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-makers}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?Set APP_JWT_SECRET in your .env file}
+    ports:
+      - "8080:8080"
+    depends_on:
+      database:
+        condition: service_healthy
+
+volumes:
+  marketplace-data:
