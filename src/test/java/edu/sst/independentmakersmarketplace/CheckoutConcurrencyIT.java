@@ -34,26 +34,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest
-@Testcontainers(disabledWithoutDocker = true)
-class CheckoutConcurrencyIntegrationTest {
-    @Container
-    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
-            .withDatabaseName("makers_test").withUsername("makers").withPassword("makers");
-
-    @DynamicPropertySource
-    static void databaseProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-    }
-
+class CheckoutConcurrencyIT {
     @Autowired private CheckoutService checkout;
     @Autowired private OrderService orderService;
     @Autowired private UserAccountRepository users;
@@ -187,4 +170,3 @@ class CheckoutConcurrencyIntegrationTest {
 
     private record Fixture(Long productId, Long shopperId, String shopperEmail) { }
 }
-

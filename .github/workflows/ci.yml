@@ -9,6 +9,20 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: makers_test
+          POSTGRES_USER: makers
+          POSTGRES_PASSWORD: makers
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U makers -d makers_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -20,3 +34,7 @@ jobs:
         run: echo "APP_JWT_SECRET=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
       - name: Build and test
         run: ./mvnw -B verify
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/makers_test
+          SPRING_DATASOURCE_USERNAME: makers
+          SPRING_DATASOURCE_PASSWORD: makers

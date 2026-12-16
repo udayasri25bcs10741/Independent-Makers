@@ -8,7 +8,7 @@ A Spring Boot REST API for independent sellers and shoppers. The first two resou
 - Spring MVC, Spring Data JPA, Spring Security, Bean Validation
 - PostgreSQL
 - Maven (`./mvnw` or `mvnw.cmd`)
-- JUnit 5, Mockito, and Testcontainers for PostgreSQL integration tests
+- JUnit 5 and Mockito for automated tests
 - Springdoc OpenAPI / Swagger UI
 
 ## Run with Docker
@@ -83,9 +83,9 @@ The payment adapter is deliberately local and simulated. Tokens `decline` and `d
 
 ## Tests
 
-Run `./mvnw test` for unit tests and `./mvnw verify` for the full build. PostgreSQL integration tests use Testcontainers and are skipped when Docker is unavailable. They cover insufficient stock, cart preservation, and two shoppers racing for the final item.
+Run `./mvnw test` for unit tests. For the full suite, start PostgreSQL with `docker compose up -d database`, then run `./mvnw verify`. The integration tests cover insufficient stock, declined payments, one-seller checkout, order history snapshots, and two shoppers racing for the final item.
 
-The GitHub Actions workflow runs `./mvnw -B verify` on pushes and pull requests to `main`; its integration tests start PostgreSQL with Testcontainers.
+The GitHub Actions workflow runs `./mvnw -B verify` on pushes and pull requests to `main` with a PostgreSQL service container.
 
 ## Postman
 
