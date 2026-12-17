@@ -2,7 +2,6 @@ package edu.sst.independentmakersmarketplace.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -49,11 +48,11 @@ public class SecurityConfiguration {
                 .authenticationProvider(provider)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/profiles/**", "/api/listings/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/profiles/**", "/api/listings/**").hasRole("SELLER")
-                        .requestMatchers(HttpMethod.PUT, "/api/profiles/**", "/api/listings/**").hasRole("SELLER")
-                        .requestMatchers(HttpMethod.PATCH, "/api/profiles/**", "/api/listings/**").hasRole("SELLER")
+                        // Lab 02 profile/listing APIs remain callable without a JWT. When a JWT is
+                        // supplied, the filter authenticates it and services still apply owner checks.
+                        .requestMatchers("/api/profiles/**", "/api/listings/**").permitAll()
                         .requestMatchers("/api/cart/**", "/api/checkout/**").hasRole("SHOPPER")
+                        .requestMatchers("/api/seller/orders/**").hasRole("SELLER")
                         .requestMatchers("/api/orders/**").authenticated()
                         .requestMatchers("/api/notifications/**").authenticated()
                         .anyRequest().authenticated())

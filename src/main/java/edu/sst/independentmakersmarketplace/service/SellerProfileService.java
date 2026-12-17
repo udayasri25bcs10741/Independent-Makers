@@ -4,20 +4,24 @@ import edu.sst.independentmakersmarketplace.dto.SellerProfileCreateRequest;
 import edu.sst.independentmakersmarketplace.dto.SellerProfilePatchRequest;
 import edu.sst.independentmakersmarketplace.dto.SellerProfileReplaceRequest;
 import edu.sst.independentmakersmarketplace.dto.SellerProfileResponse;
-import edu.sst.independentmakersmarketplace.entity.SellerProfile;
-import edu.sst.independentmakersmarketplace.exception.ConflictException;
-import edu.sst.independentmakersmarketplace.exception.ResourceNotFoundException;
 import edu.sst.independentmakersmarketplace.entity.AccountRole;
+import edu.sst.independentmakersmarketplace.entity.SellerProfile;
 import edu.sst.independentmakersmarketplace.entity.UserAccount;
+import edu.sst.independentmakersmarketplace.exception.ConflictException;
+import edu.sst.independentmakersmarketplace.exception.InvalidRequestException;
+import edu.sst.independentmakersmarketplace.exception.ResourceNotFoundException;
 import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 @Service
 @Transactional
 public class SellerProfileService {
+    private static final String EMAIL_PATTERN = "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$";
     private final SellerProfileRepository profiles;
     private final CurrentUserService currentUser;
 
@@ -28,6 +32,8 @@ public class SellerProfileService {
 
     public SellerProfileResponse create(SellerProfileCreateRequest request) {
         UserAccount account = currentUser.requireRole(AccountRole.SELLER);
+        validateShopName(request.shopName());
+        validateContactEmail(request.contactEmail());
         if (profiles.findByEmailIgnoreCase(request.contactEmail()).isPresent()) {
             throw new ConflictException("A seller profile already uses that contact email");
         }
@@ -46,6 +52,8 @@ public class SellerProfileService {
     public SellerProfileResponse findById(Long id) { return toResponse(requireProfile(id)); }
 
     public SellerProfileResponse replace(Long id, SellerProfileReplaceRequest request) {
+        validateShopName(request.shopName());
+        validateContactEmail(request.contactEmail());
         SellerProfile profile = requireProfile(id);
         requireOwner(profile);
         ensureEmailAvailable(request.contactEmail(), id);
@@ -56,26 +64,55 @@ public class SellerProfileService {
         return saveProfile(profile);
     }
 
+    /**
+     * Only non-null fields are applied. Both an omitted JSON field and an explicit
+     * JSON null leave the persisted field unchanged; use PUT to clear a field.
+     */
     public SellerProfileResponse patch(Long id, SellerProfilePatchRequest request) {
         SellerProfile profile = requireProfile(id);
         requireOwner(profile);
-        if (request.shopName() != null) profile.setShopName(request.shopName());
+        if (request.shopName() != null) {
+            validateShopName(request.shopName());
+            profile.setShopName(request.shopName());
+        }
         if (request.contactEmail() != null) {
+            validateContactEmail(request.contactEmail());
             ensureEmailAvailable(request.contactEmail(), id);
             profile.setContactEmail(request.contactEmail());
         }
         if (request.shopDescription() != null) profile.setShopDescription(request.shopDescription());
-        if (request.makerCategories() != null) profile.setMakerCategories(request.makerCategories());
+        if (request.makerCategories() != null) {
+            validateTags(request.makerCategories(), "makerCategories");
+            profile.setMakerCategories(request.makerCategories());
+        }
         return saveProfile(profile);
     }
 
     @Transactional(readOnly = true)
     public List<SellerProfileResponse> searchByTag(String tag) {
-        return profiles.findDistinctByTag(tag).stream().map(this::toResponse).toList();
+        if (!StringUtils.hasText(tag)) throw new InvalidRequestException("tag must not be blank");
+        return profiles.findDistinctByTag(tag.trim()).stream().map(this::toResponse).toList();
     }
 
     public SellerProfile requireProfile(Long id) {
         return profiles.findById(id).orElseThrow(() -> new ResourceNotFoundException("Seller profile " + id + " was not found"));
+    }
+
+    private void validateShopName(String shopName) {
+        if (!StringUtils.hasText(shopName)) throw new InvalidRequestException("shopName must not be blank");
+    }
+
+    private void validateContactEmail(String email) {
+        if (!StringUtils.hasText(email) || !email.matches(EMAIL_PATTERN)) {
+            throw new InvalidRequestException("contactEmail must be a valid email address");
+        }
+    }
+
+    private void validateTags(List<String> tags, String fieldName) {
+        if (tags == null || tags.isEmpty()) throw new InvalidRequestException(fieldName + " must not be empty");
+        for (String tag : tags) {
+            if (!StringUtils.hasText(tag)) throw new InvalidRequestException(fieldName + " must not contain blank values");
+        }
     }
 
     private void ensureEmailAvailable(String email, Long profileId) {

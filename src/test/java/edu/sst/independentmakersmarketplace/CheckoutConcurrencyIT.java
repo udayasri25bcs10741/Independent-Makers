@@ -9,14 +9,15 @@ import edu.sst.independentmakersmarketplace.entity.AccountRole;
 import edu.sst.independentmakersmarketplace.entity.Cart;
 import edu.sst.independentmakersmarketplace.entity.CartItem;
 import edu.sst.independentmakersmarketplace.entity.Product;
+import edu.sst.independentmakersmarketplace.entity.ProductStatus;
 import edu.sst.independentmakersmarketplace.entity.SellerProfile;
 import edu.sst.independentmakersmarketplace.entity.UserAccount;
 import edu.sst.independentmakersmarketplace.exception.ConflictException;
 import edu.sst.independentmakersmarketplace.exception.InvalidRequestException;
 import edu.sst.independentmakersmarketplace.exception.PaymentDeclinedException;
 import edu.sst.independentmakersmarketplace.repository.CartRepository;
-import edu.sst.independentmakersmarketplace.repository.MarketplaceOrderRepository;
 import edu.sst.independentmakersmarketplace.repository.InboxNotificationRepository;
+import edu.sst.independentmakersmarketplace.repository.MarketplaceOrderRepository;
 import edu.sst.independentmakersmarketplace.repository.ProductRepository;
 import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
 import edu.sst.independentmakersmarketplace.repository.UserAccountRepository;
@@ -60,7 +61,7 @@ class CheckoutConcurrencyIT {
     void insufficientStockLeavesCartAndEveryStockCountUnchanged() {
         Fixture fixture = fixture(1, 2);
         assertTrue(runAs(fixture.shopperEmail(), () -> checkout.checkout(new CheckoutRequest("approved"))) instanceof ConflictException);
-        assertEquals(1, products.findById(fixture.productId()).orElseThrow().getInventory());
+        assertEquals(1, products.findById(fixture.productId()).orElseThrow().getStockQuantity());
         assertEquals(1, carts.findWithItemsByShopperId(fixture.shopperId()).orElseThrow().getItems().size());
         assertEquals(0, orders.count());
     }
@@ -70,7 +71,7 @@ class CheckoutConcurrencyIT {
         Fixture fixture = fixture(1, 1);
         Object result = runAs(fixture.shopperEmail(), () -> checkout.checkout(new CheckoutRequest("decline")));
         assertTrue(result instanceof PaymentDeclinedException);
-        assertEquals(1, products.findById(fixture.productId()).orElseThrow().getInventory());
+        assertEquals(1, products.findById(fixture.productId()).orElseThrow().getStockQuantity());
         assertEquals(1, carts.findWithItemsByShopperId(fixture.shopperId()).orElseThrow().getItems().size());
         assertEquals(0, orders.count());
     }
@@ -86,8 +87,8 @@ class CheckoutConcurrencyIT {
         Object result = runAs(fixture.shopperEmail(), () -> checkout.checkout(new CheckoutRequest("approved")));
 
         assertTrue(result instanceof InvalidRequestException);
-        assertEquals(3, products.findById(fixture.productId()).orElseThrow().getInventory());
-        assertEquals(5, products.findById(secondSellerProduct.getId()).orElseThrow().getInventory());
+        assertEquals(3, products.findById(fixture.productId()).orElseThrow().getStockQuantity());
+        assertEquals(5, products.findById(secondSellerProduct.getId()).orElseThrow().getStockQuantity());
         assertEquals(2, carts.findWithItemsByShopperId(fixture.shopperId()).orElseThrow().getItems().size());
         assertEquals(0, orders.count());
     }
@@ -125,7 +126,7 @@ class CheckoutConcurrencyIT {
             long stockFailures = List.of(firstResult, secondResult).stream().filter(ConflictException.class::isInstance).count();
             assertEquals(1, successes);
             assertEquals(1, stockFailures);
-            assertEquals(0, products.findById(first.productId()).orElseThrow().getInventory());
+            assertEquals(0, products.findById(first.productId()).orElseThrow().getStockQuantity());
             assertEquals(1, orders.count());
             long remainingCarts = List.of(first, second).stream()
                     .filter(f -> !carts.findWithItemsByShopperId(f.shopperId()).orElseThrow().getItems().isEmpty()).count();
@@ -146,7 +147,7 @@ class CheckoutConcurrencyIT {
         profile.setUserAccount(seller);
         profile = profiles.save(profile);
         return products.save(new Product("Glazed mug", "Blue stoneware", List.of("drinkware"), profile,
-                new BigDecimal("24.00"), stock));
+                new BigDecimal("24.00"), stock, null, ProductStatus.PUBLISHED));
     }
 
     private Fixture addShopperCart(Product product, int quantity) {

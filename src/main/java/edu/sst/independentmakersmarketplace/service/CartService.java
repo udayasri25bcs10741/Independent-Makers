@@ -8,6 +8,7 @@ import edu.sst.independentmakersmarketplace.entity.AccountRole;
 import edu.sst.independentmakersmarketplace.entity.Cart;
 import edu.sst.independentmakersmarketplace.entity.CartItem;
 import edu.sst.independentmakersmarketplace.entity.Product;
+import edu.sst.independentmakersmarketplace.entity.ProductStatus;
 import edu.sst.independentmakersmarketplace.entity.UserAccount;
 import edu.sst.independentmakersmarketplace.exception.InvalidRequestException;
 import edu.sst.independentmakersmarketplace.exception.ResourceNotFoundException;
@@ -43,9 +44,12 @@ public class CartService {
         Cart cart = getOrCreateCart(shopper);
         Product product = products.findById(request.productId())
                 .orElseThrow(() -> new ResourceNotFoundException("Product " + request.productId() + " was not found"));
+        if (product.getStatus() != ProductStatus.PUBLISHED) {
+            throw new InvalidRequestException("Only published products can be added to the cart");
+        }
         CartItem existing = cart.getItems().stream().filter(item -> item.getProduct().getId().equals(product.getId())).findFirst().orElse(null);
         int quantity = request.quantity() + (existing == null ? 0 : existing.getQuantity());
-        if (quantity > product.getInventory()) throw new InvalidRequestException("Requested quantity exceeds current inventory");
+        if (quantity <= 0) throw new InvalidRequestException("Quantity must be positive");
         if (existing == null) cart.addItem(new CartItem(product, quantity)); else existing.setQuantity(quantity);
         return toResponse(carts.save(cart));
     }
@@ -54,7 +58,6 @@ public class CartService {
         UserAccount shopper = lockShopper();
         Cart cart = getOrCreateCart(shopper);
         CartItem item = findItem(cart, productId);
-        if (request.quantity() > item.getProduct().getInventory()) throw new InvalidRequestException("Requested quantity exceeds current inventory");
         item.setQuantity(request.quantity());
         return toResponse(carts.save(cart));
     }
@@ -63,6 +66,13 @@ public class CartService {
         UserAccount shopper = lockShopper();
         Cart cart = getOrCreateCart(shopper);
         cart.removeItem(findItem(cart, productId));
+        return toResponse(carts.save(cart));
+    }
+
+    public CartResponse clearCart() {
+        UserAccount shopper = lockShopper();
+        Cart cart = getOrCreateCart(shopper);
+        cart.clear();
         return toResponse(carts.save(cart));
     }
 
@@ -85,7 +95,7 @@ public class CartService {
             Product product = item.getProduct();
             BigDecimal lineTotal = product.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
             return new CartLineResponse(product.getId(), product.getName(), product.getOwner().getId(),
-                    product.getOwner().getShopName(), product.getPrice(), product.getInventory(), item.getQuantity(), lineTotal);
+                    product.getOwner().getShopName(), product.getPrice(), product.getStockQuantity(), item.getQuantity(), lineTotal);
         }).toList();
         BigDecimal total = lines.stream().map(CartLineResponse::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new CartResponse(lines, total);

@@ -4,6 +4,8 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -11,7 +13,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import java.math.BigDecimal;
@@ -42,23 +43,32 @@ public class Product {
     @JoinColumn(name = "seller_id", nullable = false)
     private SellerProfile owner;
 
-    @DecimalMin(value = "0.01")
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal price;
 
     @Min(0)
-    @Column(nullable = false)
-    private int inventory;
+    @Column(name = "stock_quantity", nullable = false)
+    private int stockQuantity;
+
+    @Column(name = "photo_url")
+    private String photoUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private ProductStatus status = ProductStatus.DRAFT;
 
     protected Product() { }
 
-    public Product(String name, String description, List<String> categoryTags, SellerProfile owner, BigDecimal price, int inventory) {
+    public Product(String name, String description, List<String> categoryTags, SellerProfile owner,
+                   BigDecimal price, int stockQuantity, String photoUrl, ProductStatus status) {
         this.name = name;
         this.description = description;
         this.categoryTags = new ArrayList<>(categoryTags == null ? List.of() : categoryTags);
         this.owner = owner;
         this.price = price;
-        this.inventory = inventory;
+        this.stockQuantity = stockQuantity;
+        this.photoUrl = photoUrl;
+        this.status = status == null ? ProductStatus.DRAFT : status;
     }
 
     public Long getId() { return id; }
@@ -72,6 +82,10 @@ public class Product {
     public void setOwner(SellerProfile owner) { this.owner = owner; }
     public BigDecimal getPrice() { return price; }
     public void setPrice(BigDecimal price) { this.price = price; }
-    public int getInventory() { return inventory; }
-    public void setInventory(int inventory) { this.inventory = inventory; }
+    public int getStockQuantity() { return stockQuantity; }
+    public void setStockQuantity(int stockQuantity) { this.stockQuantity = stockQuantity; }
+    public String getPhotoUrl() { return photoUrl; }
+    public void setPhotoUrl(String photoUrl) { this.photoUrl = photoUrl; }
+    public ProductStatus getStatus() { return status; }
+    public void setStatus(ProductStatus status) { this.status = status; }
 }

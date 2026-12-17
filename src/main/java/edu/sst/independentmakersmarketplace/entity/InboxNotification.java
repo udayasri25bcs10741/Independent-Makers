@@ -16,21 +16,33 @@ import java.time.Instant;
 public class InboxNotification {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
-    private UserAccount user;
+    private UserAccount recipient;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "order_id")
+    private MarketplaceOrder order;
+
     @Column(nullable = false, columnDefinition = "text")
     private String message;
+
+    @Column(name = "is_read", nullable = false)
+    private boolean read;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
-    @Column(name = "read_at")
-    private Instant readAt;
+
     protected InboxNotification() { }
-    public InboxNotification(UserAccount user, String message) { this.user = user; this.message = message; }
+    public InboxNotification(UserAccount recipient, MarketplaceOrder order, String message) {
+        this.recipient = recipient; this.order = order; this.message = message; this.read = false;
+    }
     public Long getId() { return id; }
-    public UserAccount getUser() { return user; }
+    public UserAccount getRecipient() { return recipient; }
+    public MarketplaceOrder getOrder() { return order; }
     public String getMessage() { return message; }
+    public boolean isRead() { return read; }
     public Instant getCreatedAt() { return createdAt; }
-    public Instant getReadAt() { return readAt; }
-    public void markRead() { if (readAt == null) readAt = Instant.now(); }
+    public void markRead() { this.read = true; }
 }

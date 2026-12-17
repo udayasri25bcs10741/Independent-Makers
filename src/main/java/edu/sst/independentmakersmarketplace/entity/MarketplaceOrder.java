@@ -36,12 +36,16 @@ public class MarketplaceOrder {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private OrderStatus status = OrderStatus.PAID;
+    private OrderStatus status = OrderStatus.PLACED;
 
-    @Column(nullable = false, precision = 12, scale = 2)
-    private BigDecimal total;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false, length = 20)
+    private PaymentStatus paymentStatus = PaymentStatus.PENDING;
 
-    @Column(name = "payment_reference", nullable = false)
+    @Column(name = "total_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal totalAmount;
+
+    @Column(name = "payment_reference")
     private String paymentReference;
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -55,15 +59,18 @@ public class MarketplaceOrder {
     private List<OrderItem> items = new ArrayList<>();
 
     protected MarketplaceOrder() { }
-    public MarketplaceOrder(UserAccount shopper, SellerProfile seller, BigDecimal total, String paymentReference) {
-        this.shopper = shopper; this.seller = seller; this.total = total; this.paymentReference = paymentReference;
+    public MarketplaceOrder(UserAccount shopper, SellerProfile seller, BigDecimal totalAmount, String paymentReference) {
+        this.shopper = shopper; this.seller = seller; this.totalAmount = totalAmount; this.paymentReference = paymentReference;
+        this.paymentStatus = PaymentStatus.PENDING;
     }
     public Long getId() { return id; }
     public UserAccount getShopper() { return shopper; }
     public SellerProfile getSeller() { return seller; }
     public OrderStatus getStatus() { return status; }
     public void setStatus(OrderStatus status) { this.status = status; }
-    public BigDecimal getTotal() { return total; }
+    public PaymentStatus getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(PaymentStatus paymentStatus) { this.paymentStatus = paymentStatus; }
+    public BigDecimal getTotalAmount() { return totalAmount; }
     public String getPaymentReference() { return paymentReference; }
     public Instant getCreatedAt() { return createdAt; }
     public List<OrderItem> getItems() { return items; }

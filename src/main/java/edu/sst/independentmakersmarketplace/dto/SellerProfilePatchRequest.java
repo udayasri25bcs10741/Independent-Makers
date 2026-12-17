@@ -1,11 +1,16 @@
 package edu.sst.independentmakersmarketplace.dto;
 
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 
+/**
+ * PATCH request for a seller profile.
+ *
+ * <p>Every field is optional. An omitted field and an explicitly supplied JSON null
+ * are both treated as "not supplied", so the existing value is preserved. To clear
+ * a field, use PUT with the complete replacement state.</p>
+ */
 public record SellerProfilePatchRequest(
-        @NotBlank String shopName,
-        @NotBlank @Email String contactEmail,
+        String shopName,
+        String contactEmail,
         String shopDescription,
-        List<@NotBlank String> makerCategories) { }
+        List<String> makerCategories) { }

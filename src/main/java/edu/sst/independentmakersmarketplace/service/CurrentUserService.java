@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class CurrentUserService {
+    private static final String LAB02_DEMO_EMAIL = "lab02-demo@seller.test";
     private final UserAccountRepository users;
     private final SellerProfileRepository profiles;
 
@@ -29,9 +30,21 @@ public class CurrentUserService {
     }
 
     public UserAccount requireRole(AccountRole role) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean anonymous = authentication == null || !authentication.isAuthenticated()
+                || authentication.getPrincipal() == null
+                || "anonymousUser".equals(authentication.getPrincipal());
+        // Lab 02 predates authentication. Unauthenticated profile/listing writes use a
+        // shared demo seller; JWT-authenticated sellers keep their normal identity and owner checks.
+        if (anonymous && role == AccountRole.SELLER) return lab02DemoSeller();
         UserAccount user = requireUser();
         if (user.getRole() != role) throw new org.springframework.security.access.AccessDeniedException("This action is not allowed for the account role");
         return user;
+    }
+
+    private UserAccount lab02DemoSeller() {
+        return users.findByEmailIgnoreCase(LAB02_DEMO_EMAIL)
+                .orElseGet(() -> users.save(new UserAccount(LAB02_DEMO_EMAIL, "lab02-demo", AccountRole.SELLER)));
     }
 
     public SellerProfile requireSellerProfile(UserAccount user) {

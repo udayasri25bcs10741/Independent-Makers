@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,11 +27,19 @@ public class CartController {
     @PostMapping("/items")
     public CartResponse addItem(@Valid @RequestBody CartItemRequest request) { return service.addItem(request); }
 
-    @PatchMapping("/items/{productId}")
-    public CartResponse updateItem(@PathVariable Long productId, @Valid @RequestBody CartQuantityRequest request) {
-        return service.updateItem(productId, request);
+    @PutMapping("/items/{itemId}")
+    public CartResponse updateItem(@PathVariable Long itemId, @Valid @RequestBody CartQuantityRequest request) {
+        return service.updateItem(itemId, request);
     }
 
-    @DeleteMapping("/items/{productId}")
-    public CartResponse removeItem(@PathVariable Long productId) { return service.removeItem(productId); }
+    @PatchMapping("/items/{itemId}")
+    public CartResponse patchItem(@PathVariable Long itemId, @Valid @RequestBody CartQuantityRequest request) {
+        return service.updateItem(itemId, request);
+    }
+
+    @DeleteMapping("/items/{itemId}")
+    public CartResponse removeItem(@PathVariable Long itemId) { return service.removeItem(itemId); }
+
+    @DeleteMapping
+    public CartResponse clearCart() { return service.clearCart(); }
 }

@@ -1,11 +1,21 @@
 package edu.sst.independentmakersmarketplace.dto;
 
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import java.math.BigDecimal;
 import java.util.List;
 
-public record ProductPatchRequest(@NotBlank String name, String description, List<@NotBlank String> categoryTags,
-                                  Long sellerId, @DecimalMin("0.01") BigDecimal price,
-                                  @Min(0) Integer inventory) { }
+/**
+ * PATCH request for a product listing.
+ *
+ * <p>Every field is optional. An omitted field and an explicitly supplied JSON null
+ * are both treated as "not supplied", so the existing value is preserved. To clear
+ * an editable field, use PUT with the complete replacement state.</p>
+ */
+public record ProductPatchRequest(
+        String name,
+        String description,
+        List<String> categoryTags,
+        Long sellerId,
+        BigDecimal price,
+        Integer stockQuantity,
+        String photoUrl,
+        String status) { }

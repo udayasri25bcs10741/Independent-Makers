@@ -6,6 +6,7 @@ import edu.sst.independentmakersmarketplace.dto.ProductReplaceRequest;
 import edu.sst.independentmakersmarketplace.dto.ProductResponse;
 import edu.sst.independentmakersmarketplace.service.ProductService;
 import jakarta.validation.Valid;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
@@ -33,7 +34,14 @@ public class ProductController {
     }
 
     @GetMapping
-    public List<ProductResponse> findAll() { return service.findAll(); }
+    public List<ProductResponse> findAll(@RequestParam(required = false) String category,
+                                         @RequestParam(required = false) BigDecimal minPrice,
+                                         @RequestParam(required = false) BigDecimal maxPrice) {
+        if (category == null && minPrice == null && maxPrice == null) {
+            return service.findAll();
+        }
+        return service.findAll(category, minPrice, maxPrice);
+    }
 
     @GetMapping("/{id}")
     public ProductResponse findById(@PathVariable Long id) { return service.findById(id); }

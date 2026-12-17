@@ -8,7 +8,9 @@ import edu.sst.independentmakersmarketplace.entity.Cart;
 import edu.sst.independentmakersmarketplace.entity.CartItem;
 import edu.sst.independentmakersmarketplace.entity.MarketplaceOrder;
 import edu.sst.independentmakersmarketplace.entity.OrderItem;
+import edu.sst.independentmakersmarketplace.entity.PaymentStatus;
 import edu.sst.independentmakersmarketplace.entity.Product;
+import edu.sst.independentmakersmarketplace.entity.ProductStatus;
 import edu.sst.independentmakersmarketplace.entity.UserAccount;
 import edu.sst.independentmakersmarketplace.exception.ConflictException;
 import edu.sst.independentmakersmarketplace.exception.InvalidRequestException;
@@ -59,38 +61,40 @@ public class CheckoutService {
         BigDecimal total = BigDecimal.ZERO;
         for (CartItem item : cart.getItems()) {
             Product product = productById.get(item.getProduct().getId());
+            if (product.getStatus() != ProductStatus.PUBLISHED) {
+                throw new InvalidRequestException("Product " + product.getId() + " is not available for purchase");
+            }
             if (sellerId == null) sellerId = product.getOwner().getId();
             else if (!sellerId.equals(product.getOwner().getId())) {
                 throw new InvalidRequestException("Checkout supports products from one seller at a time");
             }
-            if (item.getQuantity() > product.getInventory()) {
+            if (item.getQuantity() > product.getStockQuantity()) {
                 throw new ConflictException("Insufficient inventory for product " + product.getId());
             }
             total = total.add(product.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
         }
 
-        // A decline occurs before any stock change. The surrounding transaction also rolls back later failures.
         String paymentReference = payments.authorize(request.paymentToken());
         MarketplaceOrder order = new MarketplaceOrder(shopper, products.get(0).getOwner(), total, paymentReference);
+        order.setPaymentStatus(PaymentStatus.SUCCESS);
         for (CartItem item : cart.getItems()) {
             Product product = productById.get(item.getProduct().getId());
-            product.setInventory(product.getInventory() - item.getQuantity());
-            order.addItem(new OrderItem(product.getId(), product.getName(), product.getPrice(), item.getQuantity()));
+            product.setStockQuantity(product.getStockQuantity() - item.getQuantity());
+            order.addItem(new OrderItem(product, product.getName(), product.getPrice(), item.getQuantity()));
         }
         MarketplaceOrder saved = orders.save(order);
         cart.clear();
         carts.save(cart);
-        notifications.create(shopper, "Order " + saved.getId() + " was placed successfully.");
-        notifications.create(saved.getSeller().getUserAccount(), "A new order was placed for your shop.");
+        notifications.create(shopper, saved, "Order " + saved.getId() + " was placed successfully.");
+        notifications.create(saved.getSeller().getUserAccount(), saved, "A new order was placed for your shop.");
         return toResponse(saved);
     }
 
     private OrderResponse toResponse(MarketplaceOrder order) {
-        List<OrderItemResponse> items = order.getItems().stream().map(item -> new OrderItemResponse(item.getProductId(),
-                item.getProductName(), item.getUnitPrice(), item.getQuantity(),
-                item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))).toList();
+        List<OrderItemResponse> items = order.getItems().stream().map(item -> new OrderItemResponse(item.getProduct().getId(),
+                item.getProductName(), item.getUnitPrice(), item.getQuantity(), item.getSubtotal())).toList();
         return new OrderResponse(order.getId(), order.getShopper().getId(), order.getSeller().getId(),
-                order.getSeller().getShopName(), order.getStatus(), order.getTotal(), order.getPaymentReference(),
-                order.getCreatedAt(), items);
+                order.getSeller().getShopName(), order.getStatus().name(), order.getPaymentStatus().name(), order.getTotalAmount(),
+                order.getPaymentReference(), order.getCreatedAt(), items);
     }
 }

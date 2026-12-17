@@ -21,26 +21,32 @@ public class OrderItem {
     @JoinColumn(name = "order_id", nullable = false)
     private MarketplaceOrder order;
 
-    @Column(name = "product_id")
-    private Long productId;
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id", nullable = false)
+    private Product product;
 
     @Column(name = "product_name", nullable = false)
     private String productName;
 
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitPrice;
 
     @Column(nullable = false)
     private int quantity;
 
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal subtotal;
+
     protected OrderItem() { }
-    public OrderItem(Long productId, String productName, BigDecimal unitPrice, int quantity) {
-        this.productId = productId; this.productName = productName; this.unitPrice = unitPrice; this.quantity = quantity;
+    public OrderItem(Product product, String productName, BigDecimal unitPrice, int quantity) {
+        this.product = product; this.productName = productName; this.unitPrice = unitPrice; this.quantity = quantity;
+        this.subtotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
     }
     public void setOrder(MarketplaceOrder order) { this.order = order; }
     public Long getId() { return id; }
-    public Long getProductId() { return productId; }
+    public Product getProduct() { return product; }
     public String getProductName() { return productName; }
     public BigDecimal getUnitPrice() { return unitPrice; }
     public int getQuantity() { return quantity; }
+    public BigDecimal getSubtotal() { return subtotal; }
 }

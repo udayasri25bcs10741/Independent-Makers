@@ -6,6 +6,6 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface InboxNotificationRepository extends JpaRepository<InboxNotification, Long> {
-    List<InboxNotification> findByUser_IdOrderByCreatedAtDesc(Long userId);
-    Optional<InboxNotification> findByIdAndUser_Id(Long id, Long userId);
+    List<InboxNotification> findByRecipient_IdOrderByCreatedAtDesc(Long recipientId);
+    Optional<InboxNotification> findByIdAndRecipient_Id(Long id, Long recipientId);
 }
