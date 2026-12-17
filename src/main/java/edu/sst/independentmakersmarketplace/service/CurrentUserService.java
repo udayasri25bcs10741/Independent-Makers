@@ -6,6 +6,7 @@ import edu.sst.independentmakersmarketplace.entity.UserAccount;
 import edu.sst.independentmakersmarketplace.exception.ResourceNotFoundException;
 import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
 import edu.sst.independentmakersmarketplace.repository.UserAccountRepository;
+import java.util.List;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -47,8 +48,26 @@ public class CurrentUserService {
                 .orElseGet(() -> users.save(new UserAccount(LAB02_DEMO_EMAIL, "lab02-demo", AccountRole.SELLER)));
     }
 
+    public boolean isLab02DemoAccount(UserAccount user) {
+        return user != null && LAB02_DEMO_EMAIL.equalsIgnoreCase(user.getEmail());
+    }
+
+    /**
+     * Compatibility accessor for callers that need a single seller profile.
+     * The Lab 02 demo account may own multiple profiles, so callers handling orders
+     * should prefer {@link #requireSellerProfileIds(UserAccount)}.
+     */
     public SellerProfile requireSellerProfile(UserAccount user) {
-        return profiles.findByUserAccount_Id(user.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Seller profile was not found"));
+        return requireSellerProfiles(user).get(0);
+    }
+
+    public List<SellerProfile> requireSellerProfiles(UserAccount user) {
+        List<SellerProfile> found = profiles.findByUserAccount_Id(user.getId());
+        if (found.isEmpty()) throw new ResourceNotFoundException("Seller profile was not found");
+        return found;
+    }
+
+    public List<Long> requireSellerProfileIds(UserAccount user) {
+        return requireSellerProfiles(user).stream().map(SellerProfile::getId).toList();
     }
 }

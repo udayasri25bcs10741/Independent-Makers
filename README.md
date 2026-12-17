@@ -23,8 +23,8 @@ Base package: `edu.sst.independentmakersmarketplace`
 - `enums` are modeled as Java enums in `entity/` (roles/statuses)
 
 ## Core entities & relationships
-- `UserAccount` (SELLER/SHOPPER) � owns one `SellerProfile` (seller) and one `Cart` (shopper).
-- `SellerProfile` � required Lab 02 entity; one-to-many `Product`; owned by a SELLER account.
+- `UserAccount` (SELLER/SHOPPER) � normally owns one `SellerProfile` (seller) and one `Cart` (shopper); the shared Lab 02 demo account is the exception and may own several profiles.
+- `SellerProfile` � required Lab 02 entity; one-to-many `Product`; owned by a SELLER account through `@ManyToOne` (not `@OneToOne`). Real authenticated sellers are limited to one profile by `SellerProfileService`; the shared Lab 02 demo account may own multiple profiles.
 - `Product` � required Lab 02 entity; belongs to one `SellerProfile`; status `DRAFT|PUBLISHED|ARCHIVED`; `stockQuantity`, `photoUrl`.
 - `Cart` / `CartItem` � one cart per shopper; cart items reference a product + quantity (no stock reservation).
 - `MarketplaceOrder` / `OrderItem` � one order per checkout, one seller per order; `OrderItem` stores product reference + purchased `productName`, `unitPrice`, `quantity`, `subtotal` (historical price preserved). Status `PLACED -> SHIPPED`; payment `PENDING|SUCCESS|FAILED`.
@@ -40,7 +40,7 @@ Service methods kept as required: SellerProfileService `create, findAll, findByI
 DTOs (exact names): `SellerProfileCreate/Replace/PatchRequest, SellerProfileResponse`, `ProductCreate/Replace/PatchRequest, ProductResponse`. Repositories: `SellerProfileRepository#findByEmailIgnoreCase, findDistinctByTag`; `ProductRepository#findDistinctByTag, findByOwner_Id` (case-insensitive complete-tag JPQL, owner existence checked).
 
 HTTP codes: 201 create, 200 read/update, 400 invalid input, 404 missing, 409 duplicate email/conflict, 402 declined payment. Empty search => `[]`. PUT supplies and replaces the full editable state (including explicit JSON nulls). PATCH fields are all optional: an omitted field and an explicitly supplied JSON `null` are both treated as "not supplied", so the existing value is preserved. Supplied values are validated by the service layer without requiring unrelated fields; an invalid supplied value returns 400. To clear a field, use PUT with the complete replacement state.
-Lab 02 compatibility: a listing can be created or replaced with only `name`, `description`, `categoryTags`, and `sellerId`. Omitted later-lab fields default on create to price `0.00`, stock `0`, photo `null`, and status `DRAFT`; PUT preserves already-stored later-lab values. Default listing and tag search are not status-filtered, so every Lab 02 record is discoverable. Profile/listing endpoints are callable without a JWT for Lab 02; unauthenticated writes use a shared demo seller account, while JWT-authenticated sellers keep their own identity and ownership checks.
+Lab 02 compatibility: a listing can be created or replaced with only `name`, `description`, `categoryTags`, and `sellerId`. Omitted later-lab fields default on create to price `0.00`, stock `0`, photo `null`, and status `DRAFT`; PUT preserves already-stored later-lab values. Default listing and tag search are not status-filtered, so every Lab 02 record is discoverable. Profile/listing endpoints are callable without a JWT for Lab 02; unauthenticated writes use a shared demo seller account, while JWT-authenticated sellers keep their own identity and ownership checks. Unauthenticated Lab 02 writes share `lab02-demo@seller.test`, which may own multiple profiles as long as each contact email is distinct; real authenticated sellers are still limited to one profile, and duplicate contact emails remain case-insensitively unique across all profiles.
 
 ## Marketplace API
 - Auth: `POST /api/auth/register`, `POST /api/auth/login` (returns JWT bearer token). Roles: `SELLER`, `SHOPPER`.
@@ -81,6 +81,41 @@ Prereqs: Java 17, PostgreSQL 16.
    ```
 Swagger UI: `http://localhost:8080/swagger-ui/index.html` (OpenAPI JSON `/v3/api-docs`). Use the "Authorize" button with `Bearer <token>`.
 
+### Upgrading an existing PostgreSQL database
+
+The entity now uses `@ManyToOne` without `unique = true` on `user_account_id`, but `spring.jpa.hibernate.ddl-auto: update` does **not** reliably drop an old unique constraint. Inspect and remove it explicitly before creating a second profile for `lab02-demo@seller.test`:
+
+```sql
+-- Inspect the constraints present on the table.
+SELECT conname, pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid = 'seller_profiles'::regclass;
+
+-- Drop the old unique constraint on user_account_id only.
+-- Use the conname reported above if the generated name is different.
+ALTER TABLE seller_profiles DROP CONSTRAINT IF EXISTS seller_profiles_user_account_id_key;
+```
+
+If the generated name differs, drop by definition instead of guessing:
+
+```sql
+DO $$
+DECLARE constraint_name text;
+BEGIN
+  FOR constraint_name IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'seller_profiles'::regclass
+      AND contype = 'u'
+      AND pg_get_constraintdef(oid) LIKE '%(user_account_id)%'
+  LOOP
+    EXECUTE format('ALTER TABLE seller_profiles DROP CONSTRAINT %I', constraint_name);
+  END LOOP;
+END $$;
+```
+
+Keep `uk_seller_contact_email`: contact emails must remain unique. These statements change constraint metadata only and do not delete data. Use `DROP TABLE` or `ddl-auto: create-drop` only for a disposable local database where losing existing data is acceptable.
+
 ## Run with Docker
 1. `cp .env.example .env` and set a real `APP_JWT_SECRET` (and `POSTGRES_PASSWORD`).
 2. `docker compose up --build`
@@ -111,11 +146,11 @@ Without Docker/PostgreSQL, the same suite can be verified against the bundled te
 ```
 H2 is test-scope only; the application still uses PostgreSQL by default.
 ### Verification result (2026-12-17)
-`./mvnw clean verify` with the H2 test overrides above passed: 12 unit tests and 8 integration tests (20 total, 0 failures/errors). Coverage includes Lab 02 CRUD, PUT full replacement, PATCH partial updates with omitted/explicit-null fields, complete-tag case-insensitive search, owner lookup, documented error statuses, and the final-project checkout concurrency cases.
+`./mvnw clean verify` with the H2 test overrides above passed: 12 unit tests and 12 integration tests (24 total, 0 failures/errors). Coverage includes Lab 02 CRUD, PUT full replacement, PATCH partial updates with omitted/explicit-null fields, complete-tag case-insensitive search, owner lookup, documented error statuses, multiple demo-owned profiles, the real-seller one-profile rule, ownership checks, and the final-project checkout concurrency cases.
 
 ## Postman
-Import `postman/Independent-Makers-Marketplace.postman_collection.json`. Set `baseUrl` (default `http://localhost:8080`). The collection stores `sellerToken`, `shopperToken`, `sellerId`, `productId`, `orderId` automatically and demonstrates the end-to-end flow.
+Import `postman/Independent-Makers-Marketplace.postman_collection.json`. Set `baseUrl` (default `http://localhost:8080`). The collection keeps the Authentication and Marketplace requests, adds complete Lab 02 profile/listing folders (GET all, GET by ID, PUT, PATCH, by-owner, tag search, and 400/404/409 error cases), and uses `stockQuantity` (not `inventory`). Lab 02 requests need no JWT; cart/checkout/orders/notifications use the captured `shopperToken`/`sellerToken`. The collection stores `sellerId` (seller profile id), `productId`, and `orderId` automatically.
 
 ## Notes
-- `ddl-auto` is `update` for easy local/dev use; for production prefer Flyway migrations.
+- `ddl-auto` is `update` for easy local/dev use; it does not drop obsolete unique constraints (see the PostgreSQL upgrade section above). For production prefer Flyway migrations.
 - Do not commit real secrets (`.env` is gitignored; `.env.example` is provided).

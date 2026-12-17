@@ -31,15 +31,13 @@ public class OrderService {
         if (user.getRole() == AccountRole.SHOPPER) {
             return orders.findByShopper_IdOrderByCreatedAtDesc(user.getId()).stream().map(this::toResponse).toList();
         }
-        var seller = currentUser.requireSellerProfile(user);
-        return orders.findBySeller_IdOrderByCreatedAtDesc(seller.getId()).stream().map(this::toResponse).toList();
+        return sellerOrdersFor(user);
     }
 
     @Transactional(readOnly = true)
     public List<OrderResponse> findSellerOrders() {
         UserAccount sellerUser = currentUser.requireRole(AccountRole.SELLER);
-        var seller = currentUser.requireSellerProfile(sellerUser);
-        return orders.findBySeller_IdOrderByCreatedAtDesc(seller.getId()).stream().map(this::toResponse).toList();
+        return sellerOrdersFor(sellerUser);
     }
 
     @Transactional(readOnly = true)
@@ -74,6 +72,11 @@ public class OrderService {
         order.setStatus(OrderStatus.SHIPPED);
         notifications.create(order.getShopper(), order, "Order " + order.getId() + " has been shipped.");
         return toResponse(order);
+    }
+
+    private List<OrderResponse> sellerOrdersFor(UserAccount sellerUser) {
+        List<Long> sellerProfileIds = currentUser.requireSellerProfileIds(sellerUser);
+        return orders.findBySeller_IdInOrderByCreatedAtDesc(sellerProfileIds).stream().map(this::toResponse).toList();
     }
 
     private void requireParticipant(MarketplaceOrder order) {

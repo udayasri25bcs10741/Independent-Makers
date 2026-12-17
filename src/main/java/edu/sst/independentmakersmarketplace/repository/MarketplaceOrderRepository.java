@@ -24,4 +24,7 @@ public interface MarketplaceOrderRepository extends JpaRepository<MarketplaceOrd
 
     @EntityGraph(attributePaths = {"items", "shopper"})
     List<MarketplaceOrder> findBySeller_IdOrderByCreatedAtDesc(Long sellerId);
+
+    @EntityGraph(attributePaths = {"items", "shopper"})
+    List<MarketplaceOrder> findBySeller_IdInOrderByCreatedAtDesc(List<Long> sellerIds);
 }

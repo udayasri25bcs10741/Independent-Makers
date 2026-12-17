@@ -37,6 +37,11 @@ public class SellerProfileService {
         if (profiles.findByEmailIgnoreCase(request.contactEmail()).isPresent()) {
             throw new ConflictException("A seller profile already uses that contact email");
         }
+        // The shared Lab 02 demo account may own several profiles. Real authenticated
+        // sellers keep the original one-profile-per-account restriction.
+        if (!currentUser.isLab02DemoAccount(account) && !profiles.findByUserAccount_Id(account.getId()).isEmpty()) {
+            throw new ConflictException("This seller account already has a profile");
+        }
         SellerProfile profile = new SellerProfile(request.shopName(), request.contactEmail(),
                 request.shopDescription(), request.makerCategories());
         profile.setUserAccount(account);

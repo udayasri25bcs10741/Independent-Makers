@@ -9,8 +9,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -42,8 +42,10 @@ public class SellerProfile {
     @Column(name = "category", nullable = false)
     private List<String> makerCategories = new ArrayList<>();
 
-    @OneToOne(optional = false, fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_account_id", nullable = false, unique = true)
+    // ManyToOne because the shared Lab 02 demo seller may own several profiles.
+    // Real authenticated sellers are still limited to one profile by SellerProfileService.
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_account_id", nullable = false)
     private UserAccount userAccount;
 
     protected SellerProfile() { }

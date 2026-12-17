@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Independent Makers Marketplace",
-    "description": "Lab 02 seller and listing endpoints plus authentication, cart, checkout, orders, and notifications.",
+    "description": "Lab 02 seller/listing endpoints plus authentication and the final-project marketplace flow. Lab 02 profile/listing requests do not require a JWT; cart, checkout, orders, and notifications do. The sellerId variable stores the created seller profile id used by /api/listings/by-owner/{ownerId}.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -49,40 +49,136 @@
       ]
     },
     {
-      "name": "Seller",
+      "name": "Lab 02 - Seller Profiles",
       "item": [
         {
-          "name": "Create seller profile",
+          "name": "Create seller profile (201, no JWT required)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{sellerToken}}" }],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": { "mode": "raw", "raw": "{\n  \"shopName\": \"Clay Studio\",\n  \"contactEmail\": \"clay@example.test\",\n  \"shopDescription\": \"Makes ceramic kitchenware\",\n  \"makerCategories\": [\"ceramics\"]\n}" },
             "url": "{{baseUrl}}/api/profiles"
           },
           "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('sellerId', pm.response.json().id);"] } }]
         },
         {
-          "name": "Create listing",
+          "name": "Get all profiles (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles" }
+        },
+        {
+          "name": "Get profile by ID (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/{{sellerId}}" }
+        },
+        {
+          "name": "Search profiles by tag (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/search?tag=ceramics" }
+        },
+        {
+          "name": "Replace profile with PUT (200)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"shopName\": \"Clay Studio Updated\",\n  \"contactEmail\": \"clay@example.test\",\n  \"shopDescription\": \"Updated maker profile\",\n  \"makerCategories\": [\"ceramics\", \"homeware\"]\n}" },
+            "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
+          }
+        },
+        {
+          "name": "Patch profile with PATCH (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"shopDescription\": \"Only the description changed\"\n}" },
+            "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
+          }
+        },
+        {
+          "name": "Error 400 - blank shopName",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{sellerToken}}" }],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Glazed tea mug\",\n  \"description\": \"Handmade blue stoneware mug\",\n  \"categoryTags\": [\"drinkware\"],\n  \"sellerId\": {{sellerId}},\n  \"price\": 24.00,\n  \"inventory\": 10\n}" },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"shopName\": \" \",\n  \"contactEmail\": \"invalid-profile@example.test\",\n  \"shopDescription\": \"Invalid profile\",\n  \"makerCategories\": [\"ceramics\"]\n}" },
+            "url": "{{baseUrl}}/api/profiles"
+          }
+        },
+        {
+          "name": "Error 404 - missing profile",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/999999" }
+        },
+        {
+          "name": "Error 409 - duplicate contact email",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"shopName\": \"Duplicate Studio\",\n  \"contactEmail\": \"clay@example.test\",\n  \"shopDescription\": \"Duplicate contact email\",\n  \"makerCategories\": [\"wood\"]\n}" },
+            "url": "{{baseUrl}}/api/profiles"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lab 02 - Listings",
+      "item": [
+        {
+          "name": "Create listing (201, no JWT required)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Glazed tea mug\",\n  \"description\": \"Handmade blue stoneware mug\",\n  \"categoryTags\": [\"drinkware\"],\n  \"sellerId\": {{sellerId}},\n  \"price\": 24.00,\n  \"stockQuantity\": 10,\n  \"photoUrl\": \"mug.jpg\",\n  \"status\": \"PUBLISHED\"\n}" },
             "url": "{{baseUrl}}/api/listings"
           },
           "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('productId', pm.response.json().id);"] } }]
         },
         {
-          "name": "Search profiles by tag",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/search?tag=ceramics" }
+          "name": "Get all listings (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings" }
         },
         {
-          "name": "Search listings by tag",
+          "name": "Get listing by ID (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/{{productId}}" }
+        },
+        {
+          "name": "Search listings by tag (200)",
           "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/search?tag=drinkware" }
+        },
+        {
+          "name": "Get listings by owner (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/by-owner/{{sellerId}}" }
+        },
+        {
+          "name": "Replace listing with PUT (200)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Glazed coffee mug\",\n  \"description\": \"Updated stoneware mug\",\n  \"categoryTags\": [\"drinkware\", \"ceramics\"],\n  \"sellerId\": {{sellerId}},\n  \"price\": 28.00,\n  \"stockQuantity\": 8,\n  \"photoUrl\": \"mug-updated.jpg\",\n  \"status\": \"PUBLISHED\"\n}" },
+            "url": "{{baseUrl}}/api/listings/{{productId}}"
+          }
+        },
+        {
+          "name": "Patch listing with PATCH (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"description\": \"Only the description changed\"\n}" },
+            "url": "{{baseUrl}}/api/listings/{{productId}}"
+          }
+        },
+        {
+          "name": "Error 400 - invalid patched price",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"price\": 0\n}" },
+            "url": "{{baseUrl}}/api/listings/{{productId}}"
+          }
+        },
+        {
+          "name": "Error 404 - missing listing",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/999999" }
         }
       ]
     },
     {
-      "name": "Shopper",
+      "name": "Marketplace",
       "item": [
         {
           "name": "Add product to cart",
@@ -106,6 +202,10 @@
         {
           "name": "Order history",
           "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{shopperToken}}" }], "url": "{{baseUrl}}/api/orders" }
+        },
+        {
+          "name": "Seller orders",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{sellerToken}}" }], "url": "{{baseUrl}}/api/seller/orders" }
         },
         {
           "name": "Notifications",

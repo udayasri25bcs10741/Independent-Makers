@@ -1,6 +1,7 @@
 package edu.sst.independentmakersmarketplace;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -12,6 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.sst.independentmakersmarketplace.entity.AccountRole;
+import edu.sst.independentmakersmarketplace.entity.Product;
+import edu.sst.independentmakersmarketplace.entity.ProductStatus;
 import edu.sst.independentmakersmarketplace.entity.SellerProfile;
 import edu.sst.independentmakersmarketplace.entity.UserAccount;
 import edu.sst.independentmakersmarketplace.repository.CartRepository;
@@ -278,6 +281,96 @@ class Lab02ApiIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.shopName").value("Minimal Studio"))
                 .andExpect(jsonPath("$.shopDescription").value("Patched without JWT"));
+    }
+
+    @Test
+    void unauthenticatedDemoSellerCanCreateMultipleProfilesAndListings() throws Exception {
+        long firstProfileId = createProfile("Demo Studio One", "demo-one@example.test", "First demo profile", "ceramics");
+        long secondProfileId = createProfile("Demo Studio Two", "demo-two@example.test", "Second demo profile", "wood");
+
+        assertNotEquals(firstProfileId, secondProfileId);
+        assertEquals(2, profiles.count());
+        UserAccount demo = users.findByEmailIgnoreCase("lab02-demo@seller.test").orElseThrow();
+        assertEquals(2, profiles.findByUserAccount_Id(demo.getId()).size());
+
+        long firstProductId = createProduct(firstProfileId);
+        long secondProductId = createProduct(secondProfileId);
+        mockMvc.perform(get("/api/listings/by-owner/{ownerId}", firstProfileId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(firstProductId));
+        mockMvc.perform(get("/api/listings/by-owner/{ownerId}", secondProfileId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(secondProductId));
+
+        mockMvc.perform(patch("/api/profiles/{id}", secondProfileId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"shopDescription\":\"Second profile patched without JWT\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shopName").value("Demo Studio Two"))
+                .andExpect(jsonPath("$.shopDescription").value("Second profile patched without JWT"));
+    }
+
+    @Test
+    @WithMockUser(username = Lab02ApiIT.SELLER_EMAIL, roles = "SELLER")
+    void authenticatedSellerCannotCreateSecondProfile() throws Exception {
+        createProfile("Real Studio", "real-one@example.test", "First real profile", "ceramics");
+
+        mockMvc.perform(post("/api/profiles")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"shopName":"Second Studio","contactEmail":"real-two@example.test",
+                                 "shopDescription":"Second real profile","makerCategories":["wood"]}
+                                """))
+                .andExpect(status().isConflict());
+        assertEquals(1, profiles.count());
+    }
+
+    @Test
+    void duplicateContactEmailStillReturnsConflictWithoutJwt() throws Exception {
+        createProfile("Original Studio", "duplicate@example.test", "Original profile", "ceramics");
+
+        // Duplicate detection is case-insensitive and applies to demo-owned profiles too.
+        mockMvc.perform(post("/api/profiles")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"shopName":"Another Studio","contactEmail":"DUPLICATE@example.test",
+                                 "shopDescription":"Duplicate email","makerCategories":["wood"]}
+                                """))
+                .andExpect(status().isConflict());
+        assertEquals(1, profiles.count());
+    }
+
+    @Test
+    @WithMockUser(username = Lab02ApiIT.SELLER_EMAIL, roles = "SELLER")
+    void ownershipChecksStillApplyToProfilesAndListings() throws Exception {
+        long ownedProfileId = createProfile("Owned Studio", "owned@example.test", "Owned profile", "ceramics");
+        UserAccount otherAccount = users.save(new UserAccount("other@example.test", "hash", AccountRole.SELLER));
+        SellerProfile otherProfile = new SellerProfile("Other Studio", "other@example.test", "Other profile", List.of("wood"));
+        otherProfile.setUserAccount(otherAccount);
+        otherProfile = profiles.save(otherProfile);
+        Product otherProduct = new Product("Other mug", "Other listing", List.of("wood"), otherProfile,
+                BigDecimal.ONE, 1, "other.jpg", ProductStatus.PUBLISHED);
+        otherProduct = products.save(otherProduct);
+
+        mockMvc.perform(patch("/api/profiles/{id}", otherProfile.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"shopName\":\"Hacked Studio\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/listings/{id}", otherProduct.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Hacked mug\"}"))
+                .andExpect(status().isForbidden());
+
+        long ownedProductId = createProduct(ownedProfileId);
+        mockMvc.perform(patch("/api/profiles/{id}", ownedProfileId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"shopDescription\":\"Still editable by owner\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch("/api/listings/{id}", ownedProductId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\":\"Still editable by owner\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").value("Still editable by owner"));
     }
 
     private long createProfile(String shopName, String email, String description, String tag) throws Exception {
