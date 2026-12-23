@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 1417)
-Total output lines: 120
-
 package edu.sst.independentmakersmarketplace.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,7 +42,42 @@ class SellerProfileServiceTest {
         ReflectionTestUtils.setField(account, "id", 1L);
         profile = new SellerProfile("Clay Studio", "clay@example.test", "Ceramics", List.of("ceramics"));
         profile.setUserAccount(account);
-        ReflectionTestUtils.set…417 tokens truncated… to this record,
+        ReflectionTestUtils.setField(profile, "id", 10L);
+    }
+
+    @Test
+    void createRejectsDuplicateContactEmail() {
+        when(repository.findByEmailIgnoreCase("clay@example.test"))
+                .thenReturn(Optional.of(new SellerProfile("Clay Studio", "clay@example.test", "Ceramics", List.of("ceramics"))));
+        when(currentUser.requireRole(AccountRole.SELLER)).thenReturn(account);
+
+        assertThrows(ConflictException.class, () -> service.create(
+                new SellerProfileCreateRequest("Other Shop", "clay@example.test", "A valid shop description", List.of("craft"))));
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void patchChangesOnlyFieldsThatWereSupplied() {
+        when(currentUser.requireRole(AccountRole.SELLER)).thenReturn(account);
+        when(repository.findById(10L)).thenReturn(Optional.of(profile));
+        when(repository.save(profile)).thenReturn(profile);
+
+        var response = service.patch(10L, new SellerProfilePatchRequest("Clay Works", null, null, null));
+
+        assertEquals(10L, response.id());
+        assertEquals("Clay Works", response.shopName());
+        assertEquals("clay@example.test", response.contactEmail());
+        assertEquals("Ceramics", response.shopDescription());
+        assertEquals(List.of("ceramics"), response.makerCategories());
+    }
+
+    @Test
+    void patchWithExplicitNullValuesPreservesExistingFields() {
+        when(currentUser.requireRole(AccountRole.SELLER)).thenReturn(account);
+        when(repository.findById(10L)).thenReturn(Optional.of(profile));
+        when(repository.save(profile)).thenReturn(profile);
+
+        // A JSON body with every field set to null deserializes to this record,
         // which is treated exactly like a body that omits the fields.
         var response = service.patch(10L, new SellerProfilePatchRequest(null, null, null, null));
 
