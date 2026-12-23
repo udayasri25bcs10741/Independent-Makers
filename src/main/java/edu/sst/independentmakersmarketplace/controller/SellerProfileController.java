@@ -37,7 +37,8 @@ public class SellerProfileController {
     @GetMapping("/{id}") public SellerProfileResponse findById(@PathVariable @Min(1) Long id) { return service.findById(id); }
     @PutMapping("/{id}") public SellerProfileResponse replace(@PathVariable @Min(1) Long id,
             @Valid @RequestBody SellerProfileReplaceRequest request) { return service.replace(id, request); }
-    @PatchMapping("/{id}") public SellerProfileResponse patch(@PathVariable @Min(1) Long id, @Valid @RequestBody JsonNode body) {
+    @PatchMapping("/{id}") public SellerProfileResponse patch(@PathVariable @Min(1) Long id, @Valid @RequestBody String rawBody) {
+        JsonNode body = readBody(rawBody);
         rejectExplicitNulls(body, "shopName", "contactEmail", "shopDescription", "makerCategories");
         return service.patch(id, validated(body, SellerProfilePatchRequest.class));
     }
@@ -57,6 +58,10 @@ public class SellerProfileController {
             throw new InvalidRequestException("Request validation failed: " + errors);
         }
         return value;
+    }
+    private JsonNode readBody(String rawBody) {
+        try { return objectMapper.readTree(rawBody); }
+        catch (JsonProcessingException ex) { throw new InvalidRequestException("Request body is malformed JSON"); }
     }
     private void rejectExplicitNulls(JsonNode body, String... fields) {
         if (body == null || !body.isObject()) throw new InvalidRequestException("Request body must be a JSON object");
