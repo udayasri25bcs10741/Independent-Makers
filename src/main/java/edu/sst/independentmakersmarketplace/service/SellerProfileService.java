@@ -9,7 +9,6 @@ import edu.sst.independentmakersmarketplace.entity.AccountRole;
 import edu.sst.independentmakersmarketplace.entity.SellerProfile;
 import edu.sst.independentmakersmarketplace.entity.UserAccount;
 import edu.sst.independentmakersmarketplace.exception.ConflictException;
-import edu.sst.independentmakersmarketplace.exception.DuplicateSellerProfileEmailException;
 import edu.sst.independentmakersmarketplace.exception.InvalidRequestException;
 import edu.sst.independentmakersmarketplace.exception.SellerProfileNotFoundException;
 import edu.sst.independentmakersmarketplace.exception.DuplicateSellerProfileEmailException;
@@ -79,10 +78,7 @@ public class SellerProfileService {
         return saveProfile(profile);
     }
 
-    /**
-     * Only non-null fields are applied. Both an omitted JSON field and an explicit
-     * JSON null leave the persisted field unchanged; use PUT to clear a field.
-     */
+    /** Applies supplied fields and preserves omitted fields. */
     public SellerProfileResponse patch(Long id, SellerProfilePatchRequest request) {
         SellerProfile profile = requireProfile(id);
         requireOwner(profile);
