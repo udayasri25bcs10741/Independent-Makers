@@ -93,7 +93,10 @@ public class ProductService {
         return toResponse(products.save(product));
     }
 
-    /** Applies supplied fields and preserves omitted fields. */
+    /**
+     * Only non-null fields are applied. Both an omitted JSON field and an explicit
+     * JSON null leave the persisted field unchanged; use PUT to clear a field.
+     */
     public ProductResponse patch(Long id, ProductPatchRequest request) {
         Product product = requireProduct(id);
         requireOwner(product.getOwner());
