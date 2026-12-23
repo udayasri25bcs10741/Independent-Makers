@@ -1,6 +1,8 @@
 package edu.sst.independentmakersmarketplace.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Positive;
@@ -26,13 +28,13 @@ public class ProductPatchRequest {
         nameSupplied=name!=null; descriptionSupplied=description!=null; categoryTagsSupplied=categoryTags!=null; sellerIdSupplied=sellerId!=null;
     }
     @JsonProperty("name") public String name() { return name; }
-    @JsonProperty("name") public void setName(String v) { nameSupplied=true; name=v; }
+    @JsonSetter(value="name", nulls=Nulls.FAIL) public void setName(String v) { nameSupplied=true; name=v; }
     @JsonProperty("description") public String description() { return description; }
-    @JsonProperty("description") public void setDescription(String v) { descriptionSupplied=true; description=v; }
+    @JsonSetter(value="description", nulls=Nulls.FAIL) public void setDescription(String v) { descriptionSupplied=true; description=v; }
     @JsonProperty("categoryTags") @Size(max=10) public List<@NotBlank @Size(min=1,max=40) String> categoryTags() { return categoryTags; }
-    @JsonProperty("categoryTags") public void setCategoryTags(List<String> v) { categoryTagsSupplied=true; categoryTags=v; }
+    @JsonSetter(value="categoryTags", nulls=Nulls.FAIL) public void setCategoryTags(List<String> v) { categoryTagsSupplied=true; categoryTags=v; }
     @JsonProperty("sellerId") public Long sellerId() { return sellerId; }
-    @JsonProperty("sellerId") public void setSellerId(Long v) { sellerIdSupplied=true; sellerId=v; }
+    @JsonSetter(value="sellerId", nulls=Nulls.FAIL) public void setSellerId(Long v) { sellerIdSupplied=true; sellerId=v; }
     @JsonProperty("price") public BigDecimal price() { return price; }
     @JsonProperty("price") public void setPrice(BigDecimal v) { price=v; }
     @JsonProperty("stockQuantity") public Integer stockQuantity() { return stockQuantity; }

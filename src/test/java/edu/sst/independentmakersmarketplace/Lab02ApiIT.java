@@ -174,7 +174,7 @@ class Lab02ApiIT {
                 .andExpect(jsonPath("$.content[0].id").value(id));
         mockMvc.perform(get("/api/listings/search").param("tag", "drink"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isEmpty());
+                .andExpect(jsonPath("$.content").isEmpty());
         mockMvc.perform(get("/api/listings/by-owner/{ownerId}", owner.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(id));
