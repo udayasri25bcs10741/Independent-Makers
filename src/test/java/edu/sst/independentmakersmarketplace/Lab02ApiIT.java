@@ -232,7 +232,7 @@ class Lab02ApiIT {
         mockMvc.perform(post("/api/listings")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Missing owner","categoryTags":["test"],"sellerId":999999,
+                                {"name":"Missing owner","description":"A valid product description","categoryTags":["test"],"sellerId":999999,
                                  "price":1.00,"stockQuantity":1,"status":"DRAFT"}
                                 """))
                 .andExpect(status().isNotFound());
