@@ -23,10 +23,10 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/profiles")
 public class SellerProfileController {
     private final SellerProfileService service;
-    private final ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final Validator validator;
-    public SellerProfileController(SellerProfileService service, ObjectMapper objectMapper, Validator validator) {
-        this.service = service; this.objectMapper = objectMapper; this.validator = validator;
+    public SellerProfileController(SellerProfileService service, Validator validator) {
+        this.service = service; this.validator = validator;
     }
     @PostMapping public ResponseEntity<SellerProfileResponse> create(@Valid @RequestBody SellerProfileCreateRequest request) {
         SellerProfileResponse result = service.create(request);

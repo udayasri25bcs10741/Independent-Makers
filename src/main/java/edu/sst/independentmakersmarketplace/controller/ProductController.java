@@ -24,10 +24,10 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/listings")
 public class ProductController {
     private final ProductService service;
-    private final ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final Validator validator;
-    public ProductController(ProductService service, ObjectMapper objectMapper, Validator validator) {
-        this.service = service; this.objectMapper = objectMapper; this.validator = validator;
+    public ProductController(ProductService service, Validator validator) {
+        this.service = service; this.validator = validator;
     }
     @PostMapping public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductCreateRequest request) {
         ProductResponse result = service.create(request);
