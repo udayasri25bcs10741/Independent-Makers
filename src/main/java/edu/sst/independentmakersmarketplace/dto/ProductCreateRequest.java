@@ -2,6 +2,8 @@ package edu.sst.independentmakersmarketplace.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -11,11 +13,12 @@ import java.util.List;
  * they are omitted.
  */
 public record ProductCreateRequest(
-        @NotBlank String name,
-        String description,
-        List<@NotBlank String> categoryTags,
-        @NotNull Long sellerId,
+        @NotBlank @Size(min=2, max=100) String name,
+        @NotBlank @Size(min=5, max=1000) String description,
+        @NotNull @Size(max=10) List<@NotBlank @Size(min=1, max=40) String> categoryTags,
+        @NotNull @Positive Long sellerId,
         BigDecimal price,
         Integer stockQuantity,
         String photoUrl,
         String status) { }
+

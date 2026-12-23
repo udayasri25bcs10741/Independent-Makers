@@ -1,64 +1,43 @@
 package edu.sst.independentmakersmarketplace.controller;
 
-import edu.sst.independentmakersmarketplace.dto.ProductCreateRequest;
-import edu.sst.independentmakersmarketplace.dto.ProductPatchRequest;
-import edu.sst.independentmakersmarketplace.dto.ProductReplaceRequest;
-import edu.sst.independentmakersmarketplace.dto.ProductResponse;
+import edu.sst.independentmakersmarketplace.dto.*;
 import edu.sst.independentmakersmarketplace.service.ProductService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.net.URI;
-import java.util.List;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
+@Validated
 @RequestMapping("/api/listings")
 public class ProductController {
     private final ProductService service;
-
     public ProductController(ProductService service) { this.service = service; }
-
-    @PostMapping
-    public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductCreateRequest request) {
+    @PostMapping public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductCreateRequest request) {
         ProductResponse result = service.create(request);
         return ResponseEntity.created(URI.create("/api/listings/" + result.id())).body(result);
     }
-
-    @GetMapping
-    public List<ProductResponse> findAll(@RequestParam(required = false) String category,
-                                         @RequestParam(required = false) BigDecimal minPrice,
-                                         @RequestParam(required = false) BigDecimal maxPrice) {
-        if (category == null && minPrice == null && maxPrice == null) {
-            return service.findAll();
-        }
-        return service.findAll(category, minPrice, maxPrice);
+    @GetMapping public ProductPageResponse findAll(@RequestParam(required=false) String category,
+            @RequestParam(required=false) BigDecimal minPrice, @RequestParam(required=false) BigDecimal maxPrice,
+            @RequestParam(defaultValue="0") @Min(0) int page, @RequestParam(defaultValue="10") @Min(1) @Max(100) int size) {
+        if (category == null && minPrice == null && maxPrice == null) return service.findAll(page, size);
+        return service.findAll(category, minPrice, maxPrice, page, size);
     }
-
-    @GetMapping("/{id}")
-    public ProductResponse findById(@PathVariable Long id) { return service.findById(id); }
-
-    @PutMapping("/{id}")
-    public ProductResponse replace(@PathVariable Long id, @Valid @RequestBody ProductReplaceRequest request) {
-        return service.replace(id, request);
+    @GetMapping("/{id}") public ProductResponse findById(@PathVariable @Min(1) Long id) { return service.findById(id); }
+    @PutMapping("/{id}") public ProductResponse replace(@PathVariable @Min(1) Long id,
+            @Valid @RequestBody ProductReplaceRequest request) { return service.replace(id, request); }
+    @PatchMapping("/{id}") public ProductResponse patch(@PathVariable @Min(1) Long id,
+            @Valid @RequestBody ProductPatchRequest request) { return service.patch(id, request); }
+    @GetMapping("/search") public ProductPageResponse searchByTag(@RequestParam @NotBlank @Size(max=40) String tag,
+            @RequestParam(defaultValue="0") @Min(0) int page, @RequestParam(defaultValue="10") @Min(1) @Max(100) int size) {
+        return service.searchByTag(tag, page, size);
     }
-
-    @PatchMapping("/{id}")
-    public ProductResponse patch(@PathVariable Long id, @Valid @RequestBody ProductPatchRequest request) {
-        return service.patch(id, request);
+    @GetMapping("/by-owner/{ownerId}") public ProductPageResponse findByOwnerId(@PathVariable @Min(1) Long ownerId,
+            @RequestParam(defaultValue="0") @Min(0) int page, @RequestParam(defaultValue="10") @Min(1) @Max(100) int size) {
+        return service.findByOwnerId(ownerId, page, size);
     }
-
-    @GetMapping("/search")
-    public List<ProductResponse> searchByTag(@RequestParam String tag) { return service.searchByTag(tag); }
-
-    @GetMapping("/by-owner/{ownerId}")
-    public List<ProductResponse> findByOwnerId(@PathVariable Long ownerId) { return service.findByOwnerId(ownerId); }
 }
+

@@ -39,7 +39,7 @@ Service methods kept as required: SellerProfileService `create, findAll, findByI
 
 DTOs (exact names): `SellerProfileCreate/Replace/PatchRequest, SellerProfileResponse`, `ProductCreate/Replace/PatchRequest, ProductResponse`. Repositories: `SellerProfileRepository#findByEmailIgnoreCase, findDistinctByTag`; `ProductRepository#findDistinctByTag, findByOwner_Id` (case-insensitive complete-tag JPQL, owner existence checked).
 
-HTTP codes: 201 create, 200 read/update, 400 invalid input, 404 missing, 409 duplicate email/conflict, 402 declined payment. Empty search => `[]`. PUT supplies and replaces the full editable state (including explicit JSON nulls). PATCH fields are all optional: an omitted field and an explicitly supplied JSON `null` are both treated as "not supplied", so the existing value is preserved. Supplied values are validated by the service layer without requiring unrelated fields; an invalid supplied value returns 400. To clear a field, use PUT with the complete replacement state.
+HTTP codes: 201 create, 200 read/update, 400 invalid input, 404 missing, 409 duplicate email/conflict, 402 declined payment. Lab 03 profile/listing collection routes accept `page` (default 0, minimum 0) and `size` (default 10, range 1-100), and return `content`, `page`, `size`, `totalElements`, `totalPages`, `first`, and `last`. Database queries page and sort by generated ID ascending; out-of-range pages return an empty `content` with accurate totals. Tag searches require a nonblank tag of at most 40 characters. PUT supplies the full Lab 02 editable state. PATCH validates supplied values, keeps omitted fields, rejects null for required fields, and accepts an empty tag array to clear tags.
 Lab 02 compatibility: a listing can be created or replaced with only `name`, `description`, `categoryTags`, and `sellerId`. Omitted later-lab fields default on create to price `0.00`, stock `0`, photo `null`, and status `DRAFT`; PUT preserves already-stored later-lab values. Default listing and tag search are not status-filtered, so every Lab 02 record is discoverable. Profile/listing endpoints are callable without a JWT for Lab 02; unauthenticated writes use a shared demo seller account, while JWT-authenticated sellers keep their own identity and ownership checks. Unauthenticated Lab 02 writes share `lab02-demo@seller.test`, which may own multiple profiles as long as each contact email is distinct; real authenticated sellers are still limited to one profile, and duplicate contact emails remain case-insensitively unique across all profiles.
 
 ## Marketplace API
@@ -56,7 +56,7 @@ Lab 02 compatibility: a listing can be created or replaced with only `name`, `de
 - Adding to cart DOES NOT reserve stock. Cart quantities must be positive; only published products can be added.
 - Checkout is transactional: locks shopper + cart + product rows (pessimistic, ordered), revalidates published status and stock, enforces single-seller cart, calculates total from current server-side prices, creates order + order items (original name/unit price), decrements stock, simulates payment, clears cart. Any failure rolls back (cart/stock unchanged, no partial order). Overselling prevented by row locks + transaction.
 - Payment is simulated (`SimulatedPaymentService`): tokens `decline`/`declined-*` fail (402) and roll back; other non-empty tokens succeed. Never send real card data.
-- Consistent JSON errors via `GlobalExceptionHandler` (`timestamp,status,error,message,path/fields`). No stack traces.
+- Consistent JSON errors via `GlobalExceptionHandler`: `status`, `message`, `path`, and an `errors` object. Validation failures include field details; unexpected failures are logged server-side and return a safe 500 message. Framework 405 and 415 statuses are preserved.
 
 ## Run locally
 Prereqs: Java 17, PostgreSQL 16.
@@ -154,3 +154,4 @@ Import `postman/Independent-Makers-Marketplace.postman_collection.json`. Set `ba
 ## Notes
 - `ddl-auto` is `update` for easy local/dev use; it does not drop obsolete unique constraints (see the PostgreSQL upgrade section above). For production prefer Flyway migrations.
 - Do not commit real secrets (`.env` is gitignored; `.env.example` is provided).
+

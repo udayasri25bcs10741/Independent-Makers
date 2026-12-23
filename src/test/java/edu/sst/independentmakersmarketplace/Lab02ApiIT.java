@@ -64,22 +64,43 @@ class Lab02ApiIT {
     }
 
     @Test
+    void pagedCollectionsReportMetadataAndRejectInvalidPageParameters() throws Exception {
+        long profileId = createProfile("Paged Studio", "paged@example.test", "A profile for page tests", "ceramics");
+        long productId = createProduct(profileId);
+
+        mockMvc.perform(get("/api/profiles").param("page", "0").param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].id").value(profileId))
+                .andExpect(jsonPath("$.page").value(0)).andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true)).andExpect(jsonPath("$.last").value(true));
+        mockMvc.perform(get("/api/listings").param("page", "3").param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.totalPages").value(1));
+        mockMvc.perform(get("/api/profiles").param("page", "-1"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.path").value("/api/profiles"));
+        mockMvc.perform(get("/api/listings/search").param("tag", " "))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     @WithMockUser(username = Lab02ApiIT.SELLER_EMAIL, roles = "SELLER")
     void sellerProfileCrudPutPatchTagSearchAndErrors() throws Exception {
         long id = createProfile("Clay Studio", "clay@example.test", "Makes ceramic kitchenware", "ceramics");
 
         mockMvc.perform(get("/api/profiles"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].shopName").value("Clay Studio"));
+                .andExpect(jsonPath("$.content[0].shopName").value("Clay Studio"));
         mockMvc.perform(get("/api/profiles/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.contactEmail").value("clay@example.test"));
         mockMvc.perform(get("/api/profiles/search").param("tag", "CERAMICS"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(id));
+                .andExpect(jsonPath("$.content[0].id").value(id));
         mockMvc.perform(get("/api/profiles/search").param("tag", "wood"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isEmpty());
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.totalPages").value(0));
 
         mockMvc.perform(put("/api/profiles/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -104,17 +125,15 @@ class Lab02ApiIT {
                 .andExpect(jsonPath("$.shopDescription").value("Only the description changed"))
                 .andExpect(jsonPath("$.makerCategories[0]").value("wood"));
 
-        // Explicit JSON nulls are documented as "not supplied" and preserve every field.
+        // Explicit null for a required profile detail is rejected before the record changes.
         mockMvc.perform(patch("/api/profiles/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"shopName":null,"contactEmail":null,"shopDescription":null,"makerCategories":null}
                                 """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.shopName").value("New Studio"))
-                .andExpect(jsonPath("$.contactEmail").value("new@example.test"))
-                .andExpect(jsonPath("$.shopDescription").value("Only the description changed"))
-                .andExpect(jsonPath("$.makerCategories[0]").value("wood"));
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/profiles/{id}", id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.shopName").value("New Studio"));
 
         mockMvc.perform(patch("/api/profiles/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -146,19 +165,19 @@ class Lab02ApiIT {
 
         mockMvc.perform(get("/api/listings"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].name").value("Glazed tea mug"));
+                .andExpect(jsonPath("$.content[0].name").value("Glazed tea mug"));
         mockMvc.perform(get("/api/listings/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PUBLISHED"));
         mockMvc.perform(get("/api/listings/search").param("tag", "DRINKWARE"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(id));
+                .andExpect(jsonPath("$.content[0].id").value(id));
         mockMvc.perform(get("/api/listings/search").param("tag", "drink"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
         mockMvc.perform(get("/api/listings/by-owner/{ownerId}", owner.getId()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(id));
+                .andExpect(jsonPath("$.content[0].id").value(id));
         mockMvc.perform(get("/api/listings/by-owner/{ownerId}", 999999))
                 .andExpect(status().isNotFound());
 
@@ -192,19 +211,16 @@ class Lab02ApiIT {
                 .andExpect(jsonPath("$.photoUrl").value("new.jpg"))
                 .andExpect(jsonPath("$.status").value("ARCHIVED"));
 
-        // Explicit JSON nulls are documented as "not supplied" and preserve every field.
+        // Explicit null for required listing details is rejected before the record changes.
         mockMvc.perform(patch("/api/listings/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":null,"description":null,"categoryTags":null,"sellerId":null,
                                  "price":null,"stockQuantity":null,"photoUrl":null,"status":null}
                                 """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Patched mug"))
-                .andExpect(jsonPath("$.description").value("New description"))
-                .andExpect(jsonPath("$.price").value(30.00))
-                .andExpect(jsonPath("$.stockQuantity").value(9))
-                .andExpect(jsonPath("$.status").value("ARCHIVED"));
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/listings/{id}", id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Patched mug"));
 
         mockMvc.perform(patch("/api/listings/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -245,13 +261,13 @@ class Lab02ApiIT {
 
         mockMvc.perform(get("/api/listings/search").param("tag", "DRINKWARE"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(productId));
+                .andExpect(jsonPath("$.content[0].id").value(productId));
         mockMvc.perform(get("/api/listings"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(productId));
+                .andExpect(jsonPath("$.content[0].id").value(productId));
         mockMvc.perform(get("/api/listings/by-owner/{ownerId}", profileId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(productId));
+                .andExpect(jsonPath("$.content[0].id").value(productId));
 
         mockMvc.perform(put("/api/listings/{id}", productId)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -297,10 +313,10 @@ class Lab02ApiIT {
         long secondProductId = createProduct(secondProfileId);
         mockMvc.perform(get("/api/listings/by-owner/{ownerId}", firstProfileId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(firstProductId));
+                .andExpect(jsonPath("$.content[0].id").value(firstProductId));
         mockMvc.perform(get("/api/listings/by-owner/{ownerId}", secondProfileId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(secondProductId));
+                .andExpect(jsonPath("$.content[0].id").value(secondProductId));
 
         mockMvc.perform(patch("/api/profiles/{id}", secondProfileId)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -400,3 +416,4 @@ class Lab02ApiIT {
         return json.get("id").asLong();
     }
 }
+

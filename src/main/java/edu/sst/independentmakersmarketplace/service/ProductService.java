@@ -4,16 +4,20 @@ import edu.sst.independentmakersmarketplace.dto.ProductCreateRequest;
 import edu.sst.independentmakersmarketplace.dto.ProductPatchRequest;
 import edu.sst.independentmakersmarketplace.dto.ProductReplaceRequest;
 import edu.sst.independentmakersmarketplace.dto.ProductResponse;
+import edu.sst.independentmakersmarketplace.dto.ProductPageResponse;
 import edu.sst.independentmakersmarketplace.entity.AccountRole;
 import edu.sst.independentmakersmarketplace.entity.Product;
 import edu.sst.independentmakersmarketplace.entity.ProductStatus;
 import edu.sst.independentmakersmarketplace.entity.SellerProfile;
 import edu.sst.independentmakersmarketplace.exception.InvalidRequestException;
-import edu.sst.independentmakersmarketplace.exception.ResourceNotFoundException;
+import edu.sst.independentmakersmarketplace.exception.ProductNotFoundException;
 import edu.sst.independentmakersmarketplace.repository.ProductRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -35,6 +39,7 @@ public class ProductService {
         SellerProfile owner = profiles.requireProfile(request.sellerId());
         requireOwner(owner);
         validateName(request.name());
+        validateDescription(request.description());
         validateTags(request.categoryTags(), "categoryTags");
         // Lab 02 does not include these later-lab fields. Validate them only when supplied.
         if (request.price() != null) validatePrice(request.price());
@@ -42,20 +47,21 @@ public class ProductService {
         BigDecimal price = request.price() == null ? BigDecimal.ZERO : request.price();
         int stockQuantity = request.stockQuantity() == null ? 0 : request.stockQuantity();
         ProductStatus status = request.status() == null ? ProductStatus.DRAFT : parseStatus(request.status());
-        Product product = new Product(request.name(), request.description(), request.categoryTags(), owner,
+        Product product = new Product(request.name().trim(), request.description().trim(), request.categoryTags().stream().map(String::trim).toList(), owner,
                 price, stockQuantity, request.photoUrl(), status);
         return toResponse(products.save(product));
     }
 
     @Transactional(readOnly = true)
-    public List<ProductResponse> findAll() {
-        return products.findAll().stream().map(this::toResponse).toList();
+    public ProductPageResponse findAll(int page, int size) {
+        return page(products.findAll(PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"))));
     }
 
     @Transactional(readOnly = true)
-    public List<ProductResponse> findAll(String category, BigDecimal minPrice, BigDecimal maxPrice) {
+    public ProductPageResponse findAll(String category, BigDecimal minPrice, BigDecimal maxPrice, int page, int size) {
         validatePriceRange(minPrice, maxPrice);
-        return products.findVisibleByFilters(normalize(category), minPrice, maxPrice).stream().map(this::toResponse).toList();
+        return page(products.findVisibleByFilters(normalize(category), minPrice, maxPrice,
+                PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"))));
     }
 
     @Transactional(readOnly = true)
@@ -68,10 +74,11 @@ public class ProductService {
             throw new InvalidRequestException("A listing cannot be moved to another seller");
         }
         validateName(request.name());
+        validateDescription(request.description());
         validateTags(request.categoryTags(), "categoryTags");
-        product.setName(request.name());
-        product.setDescription(request.description());
-        product.setCategoryTags(request.categoryTags());
+        product.setName(request.name().trim());
+        product.setDescription(request.description().trim());
+        product.setCategoryTags(request.categoryTags().stream().map(String::trim).toList());
         // PUT replaces the Lab 02 fields; later-lab fields are preserved when omitted.
         if (request.price() != null) {
             validatePrice(request.price());
@@ -93,14 +100,21 @@ public class ProductService {
     public ProductResponse patch(Long id, ProductPatchRequest request) {
         Product product = requireProduct(id);
         requireOwner(product.getOwner());
+        if (request.nameSupplied() && request.name() == null) throw new InvalidRequestException("name must not be null");
+        if (request.descriptionSupplied() && request.description() == null) throw new InvalidRequestException("description must not be null");
+        if (request.categoryTagsSupplied() && request.categoryTags() == null) throw new InvalidRequestException("categoryTags must not be null; use [] to clear tags");
+        if (request.sellerIdSupplied() && request.sellerId() == null) throw new InvalidRequestException("sellerId must not be null");
         if (request.name() != null) {
             validateName(request.name());
-            product.setName(request.name());
+            product.setName(request.name().trim());
         }
-        if (request.description() != null) product.setDescription(request.description());
+        if (request.description() != null) {
+            validateDescription(request.description());
+            product.setDescription(request.description().trim());
+        }
         if (request.categoryTags() != null) {
             validateTags(request.categoryTags(), "categoryTags");
-            product.setCategoryTags(request.categoryTags());
+            product.setCategoryTags(request.categoryTags().stream().map(String::trim).toList());
         }
         if (request.sellerId() != null && !request.sellerId().equals(product.getOwner().getId())) {
             throw new InvalidRequestException("A listing cannot be moved to another seller");
@@ -119,19 +133,19 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProductResponse> searchByTag(String tag) {
+    public ProductPageResponse searchByTag(String tag, int page, int size) {
         if (!StringUtils.hasText(tag)) throw new InvalidRequestException("tag must not be blank");
-        return products.findDistinctByTag(tag.trim()).stream().map(this::toResponse).toList();
+        return page(products.findDistinctByTag(tag.trim(), PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"))));
     }
 
     @Transactional(readOnly = true)
-    public List<ProductResponse> findByOwnerId(Long ownerId) {
+    public ProductPageResponse findByOwnerId(Long ownerId, int page, int size) {
         profiles.requireProfile(ownerId);
-        return products.findByOwner_Id(ownerId).stream().map(this::toResponse).toList();
+        return page(products.findByOwner_Id(ownerId, PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"))));
     }
 
     public Product requireProduct(Long id) {
-        return products.findById(id).orElseThrow(() -> new ResourceNotFoundException("Product " + id + " was not found"));
+        return products.findById(id).orElseThrow(() -> new ProductNotFoundException("Product " + id + " was not found"));
     }
 
     private void requireOwner(SellerProfile profile) {
@@ -142,13 +156,19 @@ public class ProductService {
     }
 
     private void validateName(String name) {
-        if (!StringUtils.hasText(name)) throw new InvalidRequestException("name must not be blank");
+        if (!StringUtils.hasText(name) || name.trim().length() < 2 || name.trim().length() > 100)
+            throw new InvalidRequestException("name must be 2 to 100 characters after trimming");
+    }
+
+    private void validateDescription(String description) {
+        if (!StringUtils.hasText(description) || description.trim().length() < 5 || description.trim().length() > 1000)
+            throw new InvalidRequestException("description must be 5 to 1000 characters after trimming");
     }
 
     private void validateTags(List<String> tags, String fieldName) {
-        if (tags == null || tags.isEmpty()) throw new InvalidRequestException(fieldName + " must not be empty");
-        if (tags.stream().anyMatch(tag -> !StringUtils.hasText(tag))) {
-            throw new InvalidRequestException(fieldName + " must not contain blank values");
+        if (tags == null) throw new InvalidRequestException(fieldName + " is required");
+        if (tags.size() > 10 || tags.stream().anyMatch(tag -> !StringUtils.hasText(tag) || tag.trim().length() > 40)) {
+            throw new InvalidRequestException(fieldName + " must contain at most 10 tags of 1 to 40 characters");
         }
     }
 
@@ -188,4 +208,11 @@ public class ProductService {
                 List.copyOf(product.getCategoryTags()), product.getOwner().getId(), product.getPrice(),
                 product.getStockQuantity(), product.getPhotoUrl(), product.getStatus().name());
     }
+
+    private ProductPageResponse page(Page<Product> result) {
+        return new ProductPageResponse(result.getContent().stream().map(this::toResponse).toList(),
+                result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
+                result.getTotalElements() == 0 || result.isFirst(), result.getTotalElements() == 0 || result.isLast());
+    }
 }
+

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Independent Makers Marketplace",
-    "description": "Lab 02 seller/listing endpoints plus authentication and the final-project marketplace flow. Lab 02 profile/listing requests do not require a JWT; cart, checkout, orders, and notifications do. The sellerId variable stores the created seller profile id used by /api/listings/by-owner/{ownerId}.",
+    "description": "Lab 02 seller/listing endpoints plus Lab 03 paging, authentication, and the final-project marketplace flow. Collection routes return content and page metadata and accept page=0 and size=10 defaults. Lab 02 profile/listing requests do not require a JWT; cart, checkout, orders, and notifications do.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -63,7 +63,7 @@
         },
         {
           "name": "Get all profiles (200)",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles" }
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles?page=0&size=10" }
         },
         {
           "name": "Get profile by ID (200)",
@@ -71,7 +71,7 @@
         },
         {
           "name": "Search profiles by tag (200)",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/search?tag=ceramics" }
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/search?tag=ceramics&page=0&size=10" }
         },
         {
           "name": "Replace profile with PUT (200)",
@@ -130,7 +130,7 @@
         },
         {
           "name": "Get all listings (200)",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings" }
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings?page=0&size=10" }
         },
         {
           "name": "Get listing by ID (200)",
@@ -138,11 +138,11 @@
         },
         {
           "name": "Search listings by tag (200)",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/search?tag=drinkware" }
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/search?tag=drinkware&page=0&size=10" }
         },
         {
           "name": "Get listings by owner (200)",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/by-owner/{{sellerId}}" }
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/by-owner/{{sellerId}}?page=0&size=10" }
         },
         {
           "name": "Replace listing with PUT (200)",
@@ -215,3 +215,4 @@
     }
   ]
 }
+
