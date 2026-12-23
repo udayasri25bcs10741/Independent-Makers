@@ -26,13 +26,13 @@ public class SellerProfilePatchRequest {
         this.shopDescriptionSupplied = shopDescription != null; this.makerCategoriesSupplied = makerCategories != null;
     }
     @JsonProperty("shopName") public String shopName() { return shopName; }
-    @JsonSetter(value="shopName", nulls=Nulls.FAIL) public void setShopName(String value) { shopNameSupplied = true; shopName = value; }
+    @JsonSetter(value="shopName", nulls=Nulls.SET) public void setShopName(String value) { shopNameSupplied = true; shopName = value; }
     @JsonProperty("contactEmail") public String contactEmail() { return contactEmail; }
-    @JsonSetter(value="contactEmail", nulls=Nulls.FAIL) public void setContactEmail(String value) { contactEmailSupplied = true; contactEmail = value; }
+    @JsonSetter(value="contactEmail", nulls=Nulls.SET) public void setContactEmail(String value) { contactEmailSupplied = true; contactEmail = value; }
     @JsonProperty("shopDescription") public String shopDescription() { return shopDescription; }
-    @JsonSetter(value="shopDescription", nulls=Nulls.FAIL) public void setShopDescription(String value) { shopDescriptionSupplied = true; shopDescription = value; }
+    @JsonSetter(value="shopDescription", nulls=Nulls.SET) public void setShopDescription(String value) { shopDescriptionSupplied = true; shopDescription = value; }
     @JsonProperty("makerCategories") public List<String> makerCategories() { return makerCategories; }
-    @JsonSetter(value="makerCategories", nulls=Nulls.FAIL) public void setMakerCategories(List<String> value) { makerCategoriesSupplied = true; makerCategories = value; }
+    @JsonSetter(value="makerCategories", nulls=Nulls.SET) public void setMakerCategories(List<String> value) { makerCategoriesSupplied = true; makerCategories = value; }
     public boolean shopNameSupplied() { return shopNameSupplied; }
     public boolean contactEmailSupplied() { return contactEmailSupplied; }
     public boolean shopDescriptionSupplied() { return shopDescriptionSupplied; }

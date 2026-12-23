@@ -28,13 +28,13 @@ public class ProductPatchRequest {
         nameSupplied=name!=null; descriptionSupplied=description!=null; categoryTagsSupplied=categoryTags!=null; sellerIdSupplied=sellerId!=null;
     }
     @JsonProperty("name") public String name() { return name; }
-    @JsonSetter(value="name", nulls=Nulls.FAIL) public void setName(String v) { nameSupplied=true; name=v; }
+    @JsonSetter(value="name", nulls=Nulls.SET) public void setName(String v) { nameSupplied=true; name=v; }
     @JsonProperty("description") public String description() { return description; }
-    @JsonSetter(value="description", nulls=Nulls.FAIL) public void setDescription(String v) { descriptionSupplied=true; description=v; }
+    @JsonSetter(value="description", nulls=Nulls.SET) public void setDescription(String v) { descriptionSupplied=true; description=v; }
     @JsonProperty("categoryTags") @Size(max=10) public List<@NotBlank @Size(min=1,max=40) String> categoryTags() { return categoryTags; }
-    @JsonSetter(value="categoryTags", nulls=Nulls.FAIL) public void setCategoryTags(List<String> v) { categoryTagsSupplied=true; categoryTags=v; }
+    @JsonSetter(value="categoryTags", nulls=Nulls.SET) public void setCategoryTags(List<String> v) { categoryTagsSupplied=true; categoryTags=v; }
     @JsonProperty("sellerId") public Long sellerId() { return sellerId; }
-    @JsonSetter(value="sellerId", nulls=Nulls.FAIL) public void setSellerId(Long v) { sellerIdSupplied=true; sellerId=v; }
+    @JsonSetter(value="sellerId", nulls=Nulls.SET) public void setSellerId(Long v) { sellerIdSupplied=true; sellerId=v; }
     @JsonProperty("price") public BigDecimal price() { return price; }
     @JsonProperty("price") public void setPrice(BigDecimal v) { price=v; }
     @JsonProperty("stockQuantity") public Integer stockQuantity() { return stockQuantity; }
